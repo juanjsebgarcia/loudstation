@@ -153,6 +153,7 @@
     "submenu.fix_now_confirm": "Ripara ora…",
     "submenu.hint_blackout": "Lo schermo diventa nero per circa 3 secondi",
     "submenu.hint_others": "Può interrompere l’audio degli altri monitor",
+    "submenu.rename": "Rinomina…",
     "submenu.speakers_here": "Usa questo monitor per gli altoparlanti",
     "update.available.body_homebrew": "Hai la versione %1$@. Per aggiornare, esegui questo comando in Terminale. Installa la nuova versione e riapre %2$@.\n\n%3$@",
     "update.available.body_source": "Hai la versione %1$@. Per aggiornare, scarica il codice sorgente della nuova versione dalle sue note di rilascio ed esegui %3$@ nella sua cartella. In questo modo si riapre anche %2$@.",

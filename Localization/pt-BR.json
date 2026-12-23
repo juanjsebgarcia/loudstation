@@ -153,6 +153,7 @@
     "submenu.fix_now_confirm": "Corrigir agora…",
     "submenu.hint_blackout": "A tela fica preta por cerca de 3 segundos",
     "submenu.hint_others": "Pode cortar o som de outros monitores",
+    "submenu.rename": "Renomear…",
     "submenu.speakers_here": "Usar este monitor para os alto-falantes",
     "update.available.body_homebrew": "Você tem a versão %1$@. Para atualizar, execute este comando no Terminal. Ele instala a nova versão e reabre %2$@.\n\n%3$@",
     "update.available.body_source": "Você tem a versão %1$@. Para atualizar, baixe o código-fonte da nova versão nas notas da versão e execute %3$@ na pasta dele. Isso também reabre %2$@.",

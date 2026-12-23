@@ -73,6 +73,56 @@ expect(identity?.serial == nil, "no serial from the UID")
 expect(identityFromUID("10AC") == nil, "a short UID gives nothing")
 expect(identityFromUID("ZZZZZZZZ-0000") == nil, "non-hex gives nothing")
 
+let firstPanel = (uid: "test-output-a", identity: PanelIdentity(vendor: 0x10AC, model: 0xA272, serial: 0x3154))
+let secondPanel = (uid: "test-output-b", identity: PanelIdentity(vendor: 0x10AC, model: 0xA272, serial: 0x3155))
+func foundSerial(_ result: PanelLookup) -> UInt32? {
+    if case .found(let identity) = result { return identity.serial }
+    return nil
+}
+func isAmbiguous(_ result: PanelLookup) -> Bool {
+    if case .ambiguous = result { return true }
+    return false
+}
+func isNotFound(_ result: PanelLookup) -> Bool {
+    if case .notFound = result { return true }
+    return false
+}
+expectEqual(foundSerial(panelLookup(forAudioUID: firstPanel.uid, in: [firstPanel, secondPanel])), 0x3154,
+       "the framebuffer fallback maps the first identical monitor by audio UID")
+expectEqual(foundSerial(panelLookup(forAudioUID: secondPanel.uid, in: [firstPanel, secondPanel])), 0x3155,
+       "the framebuffer fallback maps the second identical monitor by audio UID")
+expect(isAmbiguous(panelLookup(forAudioUID: firstPanel.uid, in: [firstPanel, firstPanel])),
+       "duplicate framebuffer UIDs remain ambiguous")
+expect(isNotFound(panelLookup(forAudioUID: "unmatched", in: [firstPanel])),
+       "an unmatched framebuffer UID remains not found")
+
+section("Framebuffer compatibility")
+let conflict = (uid: firstPanel.uid, identity: secondPanel.identity)
+let partial = (uid: firstPanel.uid, identity: PanelIdentity(vendor: 0x10AC, model: 0xA272, serial: nil))
+func lookup(_ primary: [PanelRecord], _ shims: [PanelRecord], online: Int = 1) -> PanelLookup {
+    let records = mergedPanels(primary: primary, shims: shims) { _ in online == 1 }
+    return panelLookup(forAudioUID: firstPanel.uid, in: records)
+}
+func foundPanel(_ result: PanelLookup) -> PanelIdentity? {
+    if case .found(let identity) = result { return identity }
+    return nil
+}
+expect(foundPanel(lookup([firstPanel], [])) == firstPanel.identity, "primary only")
+expect(foundPanel(lookup([firstPanel], [secondPanel])) == firstPanel.identity, "unrelated shim")
+expect(foundPanel(lookup([firstPanel], [firstPanel], online: 2)) == firstPanel.identity, "verified mirror")
+expect(foundPanel(lookup([partial], [partial])) == partial.identity, "no serial and one online candidate")
+expect(foundPanel(lookup([partial], [firstPanel])) == partial.identity, "only shim has a serial")
+expect(foundPanel(lookup([firstPanel], [partial])) == firstPanel.identity, "only primary has a serial")
+expect(isAmbiguous(lookup([firstPanel], [conflict])), "conflicting serials block cycling")
+expect(foundPanel(lookup([], [firstPanel])) == firstPanel.identity, "shim only")
+expect(isNotFound(lookup([], [])), "missing records allow the original UID fallback")
+expect(isAmbiguous(lookup([firstPanel], [partial], online: 2)), "incomplete records cannot disambiguate identical displays")
+expect(isAmbiguous(lookup([partial], [partial], online: 0)), "no online match is not proof of identity")
+expect(isAmbiguous(lookup([firstPanel], [firstPanel, firstPanel])), "duplicate shim records")
+expect(isAmbiguous(lookup([firstPanel, firstPanel], [firstPanel])), "duplicate primary records")
+let otherModel = (uid: firstPanel.uid, identity: PanelIdentity(vendor: 0x10AC, model: 1, serial: nil))
+expect(isAmbiguous(lookup([partial], [otherModel])), "conflicting models block cycling")
+
 // MARK: Probing
 
 section("Clock movement")
@@ -409,6 +459,70 @@ expect(!schedule.isDue(lastChecked: checkedAt, now: checkedAt.addingTimeInterval
 expect(schedule.isDue(lastChecked: checkedAt, now: checkedAt.addingTimeInterval(24 * 3600)), "a day later is due")
 expect(!schedule.isDue(lastChecked: checkedAt.addingTimeInterval(30 * 60), now: checkedAt), "a small clock difference is not due")
 expect(schedule.isDue(lastChecked: checkedAt.addingTimeInterval(3 * 24 * 3600), now: checkedAt), "a last check in the future (clock set back) is due")
+
+section("Local display aliases")
+let aliases = ["a": "Desk", "b": "Side"]
+expect(displayLabel("Monitor", uid: "b", aliases: aliases) == "Monitor — Side", "alias follows the output UID")
+expect(displayLabel("Monitor", uid: "a", aliases: aliases) == "Monitor — Desk", "identical models have independent aliases")
+expect(displayLabel("Monitor", uid: "c", aliases: aliases) == nil, "use stock labels when unset")
+expect(displayLabel("Monitor", uid: "a", aliases: ["a": " "]) == nil, "blank aliases reset the label")
+
+section("Automatic display fallback")
+let passive = RoutingPolicy()
+expect(!passive.enabled, "routing is opt-in")
+expect(passive.allowsRepair(watched: "side", current: "front"), "preserve pinned repairs without routing")
+var routing = RoutingPolicy(enabled: true)
+expect(routing.allowsRepair(watched: "side", current: "headphones"), "ordinary output changes preserve pinned repairs")
+routing.didSwitch(from: "side", to: "front")
+expect(!routing.allowsRepair(watched: "side", current: "front"), "output-change check must not cycle the previous pin")
+expect(routing.allowsRepair(watched: "side", current: "side"), "repair resumes when the pin is active")
+expect(!routing.shouldProbePin("side", current: "front"), "skip the protected display on timer ticks")
+routing.didSwitch(from: "front", to: "third")
+expect(!routing.allowsRepair(watched: "side", current: "third"), "a second fallback still protects the original pin")
+var restoredRouting = RoutingPolicy(enabled: true, savedFallback: routing.savedFallback)
+expect(!restoredRouting.allowsRepair(watched: "side", current: "third"), "relaunch preserves fallback protection")
+restoredRouting.outputChanged(to: "other")
+expect(restoredRouting.savedFallback == nil, "an external selection ends persisted protection")
+expect(restoredRouting.shouldProbePin("side", current: "other"), "continue monitoring the original pin outside fallback")
+expect(!restoredRouting.shouldProbePin("other", current: "other"), "do not probe the current output twice")
+routing.outputChanged(to: "headphones")
+expect(routing.allowsRepair(watched: "side", current: "headphones"), "leaving fallback restores the original repair policy")
+func routeCheck(_ seconds: Double, result: Bool? = false, selected: String = "tv", quiet: Double = 0) -> RoutingPolicy.Decision {
+    routing.observe(selected: selected, health: result, finished: at(seconds), quietUntil: at(quiet), gap: 10)
+}
+expect(routeCheck(1) == .wait(until: at(11)), "one silent probe never switches playback")
+expect(routeCheck(6) == .wait(until: at(11)), "quick failures cannot bypass confirmation")
+expect(routeCheck(11, result: true) == .none, "a slow receiver can recover during negotiation")
+expect(routeCheck(12) == .wait(until: at(22)), "recovery clears old evidence")
+expect(routeCheck(22, quiet: 30) == .wait(until: at(30)), "a new settle window supersedes earlier silence")
+expect(routeCheck(30, quiet: 30) == .wait(until: at(40)), "first settled failure starts a fresh interval")
+expect(routeCheck(40, quiet: 30) == .confirmed, "only two settled silent results permit fallback")
+expect(routeCheck(41, result: nil) == .none, "unknown results clear silence")
+expect(routeCheck(42) == .wait(until: at(52)), "fresh evidence required after unknown")
+routing.outputChanged(to: "speaker")
+expect(routeCheck(55) == .wait(until: at(65)), "switching away and back cannot reuse a stale verdict")
+expect(routeCheck(65, selected: "other") == .wait(until: at(75)), "different screens never share evidence")
+var request = ManualRoute()
+request.select("side")
+let oldID = request.id
+request.select("side")
+expect(request.consume(oldID) == .superseded, "a stale check cannot consume a new request")
+let currentID = request.id
+expect(request.consume(currentID) == .recover("side"), "manual selection permits one recovery")
+expect(request.consume(currentID) == .none, "verification cannot trigger another rate change")
+expect(recoveryRate(current: 44100, health: false) == 48000, "recover silent 44.1 kHz display")
+expect(recoveryRate(current: 48000, health: false) == 44100, "recover silent 48 kHz display")
+expect(recoveryRate(current: 48000, health: true) == nil, "leave healthy displays alone")
+expect(recoveryRate(current: 48000, health: nil) == nil, "do not recover unknown displays")
+expect(recoveryRate(current: 96000, health: false) == nil, "preserve other audio formats")
+func fallbackTest(_ current: String?, _ results: [String: Bool?]) -> String? {
+    fallbackOutput(selected: "side", current: current, candidates: ["side", "front"], results: results)
+}
+expect(fallbackTest("side", ["side": false, "front": true]) == "front", "switch from silent to working display")
+expect(fallbackTest("side", ["side": true, "front": true]) == nil, "keep working output")
+expect(fallbackTest("side", ["side": false]) == nil, "never use an untested alternative")
+expect(fallbackTest("headphones", ["side": false, "front": true]) == nil, "respect a new output selection")
+expect(fallbackTest("side", ["side": nil, "front": true]) == nil, "unknown is not silent")
 
 print("\nunit: \(passed) passed, \(failed) failed")
 exit(failed == 0 ? 0 : 1)

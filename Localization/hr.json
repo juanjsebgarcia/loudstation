@@ -153,6 +153,7 @@
     "submenu.fix_now_confirm": "Popravi sada…",
     "submenu.hint_blackout": "Zaslon se zatamni na oko 3 sekunde",
     "submenu.hint_others": "Može prekinuti zvuk na drugim zaslonima",
+    "submenu.rename": "Preimenuj…",
     "submenu.speakers_here": "Koristi ovaj zaslon za zvučnike",
     "update.available.body_homebrew": "Imate verziju %1$@. Za ažuriranje pokrenite ovu naredbu u Terminalu. Ona instalira novu verziju i ponovno otvara aplikaciju %2$@.\n\n%3$@",
     "update.available.body_source": "Imate verziju %1$@. Za ažuriranje preuzmite izvorni kod nove verzije iz njezinih bilješki o izdanju i pokrenite %3$@ u mapi izvornog koda. Time se ponovno otvara i aplikacija %2$@.",

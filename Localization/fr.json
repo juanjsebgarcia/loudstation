@@ -153,6 +153,7 @@
     "submenu.fix_now_confirm": "Réparer maintenant…",
     "submenu.hint_blackout": "L’écran devient noir environ 3 secondes",
     "submenu.hint_others": "Peut couper le son des autres moniteurs",
+    "submenu.rename": "Renommer…",
     "submenu.speakers_here": "Utiliser ce moniteur pour les haut-parleurs",
     "update.available.body_homebrew": "Vous utilisez la version %1$@. Pour effectuer la mise à jour, exécutez cette commande dans Terminal. Elle installe la nouvelle version et rouvre %2$@.\n\n%3$@",
     "update.available.body_source": "Vous utilisez la version %1$@. Pour effectuer la mise à jour, téléchargez le code source de la nouvelle version depuis ses notes de version, puis exécutez %3$@ dans son dossier. Cela rouvre aussi %2$@.",

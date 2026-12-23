@@ -153,6 +153,7 @@
     "submenu.fix_now_confirm": "Opravit nyní…",
     "submenu.hint_blackout": "Obrazovka asi na 3 sekundy zčerná",
     "submenu.hint_others": "Může přerušit zvuk na ostatních monitorech",
+    "submenu.rename": "Přejmenovat…",
     "submenu.speakers_here": "Použít tento monitor pro reproduktory",
     "update.available.body_homebrew": "Máte verzi %1$@. Chcete-li aktualizovat, spusťte v Terminálu tento příkaz. Nainstaluje novou verzi a znovu otevře %2$@.\n\n%3$@",
     "update.available.body_source": "Máte verzi %1$@. Chcete-li aktualizovat, stáhněte zdrojový kód nové verze z poznámek k vydání a v jeho složce spusťte %3$@. Tím se také znovu otevře %2$@.",

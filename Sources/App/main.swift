@@ -49,6 +49,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUs
 
     private var panels: [PanelState] = []
     private var soundOutputUID: String?
+    private var manualRoute = ManualRoute()
     private var busy = false
     private var fixingUID: String?
     private var quitAfterFix = false
@@ -96,6 +97,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUs
     private let probeAfterEvent = 5.0
     private let longestEventDelay = 10.0
     private let deferralRecheck = 30.0
+
+    private lazy var routing = RoutingPolicy(
+        enabled: defaults.bool(forKey: "automaticAudioRouting"),
+        savedFallback: defaults.stringArray(forKey: "playbackFallback")
+    ) {
+        didSet {
+            if routing.savedFallback != oldValue.savedFallback {
+                defaults.set(routing.savedFallback, forKey: "playbackFallback")
+            }
+        }
+    }
 
     private var autoFix: Bool {
         get { defaults.bool(forKey: "autoFix") }
@@ -340,8 +352,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUs
         return image
     }
 
-    // Disambiguates identical names by connection, then by position.
+    // Local aliases override the connection and position labels, not the Core Audio name.
     private func label(for panelUID: String) -> String {
+        guard let panel = panels.first(where: { $0.output.uid == panelUID }) else { return L("display.fallback") }
+        if let custom = displayLabel(panel.output.name, uid: panelUID, aliases: displayAliases) { return custom }
+        return diagnosticLabel(for: panelUID)
+    }
+
+    // Diagnostic logs may be shared publicly. Never include a user-defined alias.
+    private func diagnosticLabel(for panelUID: String) -> String {
         guard let panel = panels.first(where: { $0.output.uid == panelUID }) else { return L("display.fallback") }
         let sameName = panels.filter { $0.output.name == panel.output.name }
         if sameName.count == 1 { return panel.output.name }
@@ -399,6 +418,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUs
                 here.representedObject = panelUID
                 here.state = pinnedUID == panelUID ? .on : .off
                 sub.addItem(here)
+                let rename = item(L("submenu.rename"), #selector(renameDisplay(_:)), enabled: true)
+                rename.representedObject = panelUID
+                sub.addItem(rename)
                 let fix = item(isWatched ? L("submenu.fix_now") : L("submenu.fix_now_confirm"), #selector(fixDisplay(_:)), enabled: !busy)
                 fix.representedObject = panelUID
                 sub.addItem(fix)
@@ -532,21 +554,52 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUs
         check(reason: "manual", manual: true)
     }
 
+    private var displayAliases: [String: String] {
+        defaults.dictionary(forKey: "displayAliases") as? [String: String] ?? [:]
+    }
+
+    @objc private func renameDisplay(_ sender: NSMenuItem) {
+        guard let uid = sender.representedObject as? String else { return }
+        let alert = NSAlert()
+        alert.messageText = L("submenu.rename")
+        alert.informativeText = label(for: uid)
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        field.stringValue = displayAliases[uid] ?? ""
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+        alert.addButton(withTitle: L("update.button.ok"))
+        alert.addButton(withTitle: L("confirm.cancel"))
+        NSApp.activate(ignoringOtherApps: true)
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        var aliases = displayAliases
+        let value = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        aliases[uid] = value.isEmpty ? nil : value
+        defaults.set(aliases, forKey: "displayAliases")
+        render()
+    }
+
     @objc private func watchDisplay(_ sender: NSMenuItem) {
         guard let panelUID = sender.representedObject as? String else { return }
-        pinnedUID = pinnedUID == panelUID ? nil : panelUID
-        say("Monitor speakers set to \(pinnedUID.map { label(for: $0) } ?? "follow the sound output").", echo: false)
+        manualRoute = ManualRoute()
+        let alreadySelected = defaultOutputDevice().flatMap(uid(of:)) == panelUID
+        pinnedUID = pinnedUID == panelUID && (!routing.enabled || alreadySelected) ? nil : panelUID
+        say("Monitor speakers set to \(pinnedUID.map { diagnosticLabel(for: $0) } ?? "follow the sound output").", echo: false)
         // Setting a display as the speaker output also makes it the Mac's sound output, so the
         // menu item does what it says. Going back to following the sound output changes nothing.
         if let pinned = pinnedUID, let dev = device(withUID: pinned), dev != defaultOutputDevice() {
             let switched = setDefaultOutputDevice(dev)
-            say(switched ? "Sound output switched to \(label(for: pinned))." : "Could not switch the sound output to \(label(for: pinned)).", echo: false)
+            say(switched ? "Sound output switched to \(diagnosticLabel(for: pinned))." : "Could not switch the sound output to \(diagnosticLabel(for: pinned)).", echo: false)
             if switched { note = L("note.output_switched", label(for: pinned)) }
+        }
+        if routing.enabled, pinnedUID == panelUID {
+            manualRoute.select(panelUID)
+            schedule(after: 1, reason: "manual selection")
         }
         render()
     }
 
     @objc private func followSoundOutput() {
+        manualRoute = ManualRoute()
         pinnedUID = nil
         say("Watching the sound output.", echo: false)
         render()
@@ -1038,6 +1091,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUs
         var addr = address(kAudioHardwarePropertyDefaultOutputDevice)
         AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &addr, DispatchQueue.main) { [weak self] _, _ in
             guard let self, self.fixingUID == nil, Date() >= self.ignoreEventsUntil else { return }
+            self.routing.outputChanged(to: defaultOutputDevice().flatMap(uid(of:)))
             self.schedule(after: 2, reason: "output changed")
         }
     }
@@ -1139,13 +1193,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUs
         if (displaysAsleep || !sessionActive) && !manual { return }
         burstStarted = nil
         busy = true
-        // On timer ticks only the watched display is probed, and not while it is known silent: a
-        // silent display only recovers when its link is rebuilt, which raises an event and a full
-        // check, and each such probe blocks ~10 s.
+        // Capture the request before leaving the main queue. A later selection supersedes it.
+        let selection = manualRoute.id
+        let route = routing
+        let routeTick = route.enabled && reason == "timer" && selection == nil
+        let pin = pinnedUID
         let watched = watchedUID
         let skip: Set<String>
         switch reason {
+        case _ where selection != nil: skip = []
         case "timer": skip = Set(panels.filter { $0.output.uid != watched || $0.health == .noSound }.map { $0.output.uid })
+        case "confirm" where routing.enabled: skip = []
         case "confirm": skip = Set(panels.filter { $0.output.uid != watched }.map { $0.output.uid })
         default: skip = []
         }
@@ -1156,16 +1214,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUs
             let sound = defaultOutputDevice().flatMap { dev in outputs.first { $0.device == dev }?.uid }
             // Listing is instant, so the menu shows every display before any probe finishes.
             DispatchQueue.main.async { self.showOutputs(outputs, sound: sound) }
-            // Probes run in parallel and each row updates as its own result lands: a healthy
-            // display answers in about a second, while a silent one blocks for about 10.
             let lock = NSLock()
             var results: [String: Bool?] = [:]
-            // When each probe finished: a silent verdict counts from then, not from when the
-            // slowest probe of the check finished, so it never looks fresher than it is.
             var finishedAt: [String: Date] = [:]
-            let probed = outputs.filter { !skip.contains($0.uid) }
-            DispatchQueue.concurrentPerform(iterations: probed.count) { index in
-                let output = probed[index]
+
+            func checkOutput(_ output: DisplayAudioOutput) {
                 let result = probe(output.device, seconds: seconds, log: manual)
                 lock.lock()
                 results[output.uid] = result
@@ -1173,7 +1226,40 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUs
                 lock.unlock()
                 DispatchQueue.main.async { self.showResult(output.uid, result) }
             }
-            DispatchQueue.main.async { self.finishCheck(outputs, sound: sound, results: results, finishedAt: finishedAt, before: before, reason: reason) }
+
+            // Preserve the normal pinned-display check alongside the live output.
+            // A confirmation needs every alternative, without serial timeout costs.
+            let probed: [DisplayAudioOutput]
+            if let sound, selection != nil {
+                probed = outputs.filter { $0.uid == sound }
+            } else if routeTick, let sound {
+                probed = outputs.filter { output in
+                    route.awaitingConfirmation || output.uid == sound ||
+                        (output.uid == pin && route.shouldProbePin(output.uid, current: sound))
+                }
+            } else {
+                probed = outputs.filter { !skip.contains($0.uid) }
+            }
+            DispatchQueue.concurrentPerform(iterations: probed.count) { checkOutput(probed[$0]) }
+            DispatchQueue.main.async {
+                switch self.manualRoute.consume(selection) {
+                case .superseded:
+                    self.busy = false
+                    self.schedule(after: 1, reason: "new selection")
+                    return
+                case .recover(let uid):
+                    if self.routing.enabled, self.sessionActive, !self.displaysAsleep,
+                       sound == uid, self.pinnedUID == uid,
+                       requestDisplayClockRestart(uid, health: results[uid] ?? nil) {
+                        self.busy = false
+                        self.schedule(after: 2, reason: "verify manual recovery")
+                        return
+                    }
+                case .none:
+                    break
+                }
+                self.finishCheck(outputs, sound: sound, results: results, finishedAt: finishedAt, before: before, reason: reason)
+            }
         }
     }
 
@@ -1213,7 +1299,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUs
             }
             guard before[panelUID] != panel.health, panel.health != .checking else { continue }
             let word = panel.health == .working ? "working" : (panel.health == .noSound ? "has no sound" : "could not be checked")
-            say("\(label(for: panelUID)) \(panel.health == .working ? "is " : "")\(word) (\(reason)).", echo: false)
+            say("\(diagnosticLabel(for: panelUID)) \(panel.health == .working ? "is " : "")\(word) (\(reason)).", echo: false)
             if panel.health == .noSound { record(panelUID, fixed: false) }
         }
         if let watchedUID, panels.first(where: { $0.output.uid == watchedUID })?.health == .working {
@@ -1227,6 +1313,42 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUs
             recheckWhenDone = false
             schedule(after: probeAfterEvent, reason: "recheck")
         }
+        // A different output may have been selected while the app was closed.
+        if let replacement = routing.savedFallback?.last,
+           let current = defaultOutputDevice().flatMap(uid(of:)), current != replacement {
+            routing.outputChanged(to: current)
+        }
+        if routing.enabled, sessionActive, !displaysAsleep, outputs.count > 1,
+           let sound, let finished = finishedAt[sound], defaultOutputDevice().flatMap(uid(of:)) == sound {
+            let decision = routing.observe(selected: sound, health: results[sound] ?? nil, finished: finished,
+                                           quietUntil: policy.quietUntil, gap: policy.timing.confirmationGap)
+            switch decision {
+            case .wait(let deadline):
+                scheduleRecheck(after: max(0.5, deadline.timeIntervalSinceNow))
+                render()
+                return
+            case .confirmed:
+                // A timer can reach the deadline before the scheduled full check.
+                if !results.keys.contains(where: { $0 != sound }) {
+                    scheduleRecheck(after: 0.5)
+                    render()
+                    return
+                }
+                if let next = fallbackOutput(selected: sound, current: defaultOutputDevice().flatMap(uid(of:)),
+                                             candidates: outputs.map(\.uid), results: results),
+                   let device = device(withUID: next), defaultOutputDevice().flatMap(uid(of:)) == sound,
+                   setDefaultOutputDevice(device) {
+                    routing.didSwitch(from: sound, to: next)
+                    soundOutputUID = next
+                    deferredUID = nil
+                    say("Switched playback from silent \(diagnosticLabel(for: sound)) to working \(diagnosticLabel(for: next)).", echo: false)
+                    render()
+                    return
+                }
+            case .none:
+                break
+            }
+        }
         considerAutoFix(reason: reason)
         render()
     }
@@ -1236,15 +1358,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUs
     private func considerAutoFix(reason: String) {
         guard autoFix, !busy, !displaysAsleep, sessionActive, let watchedUID,
               panels.first(where: { $0.output.uid == watchedUID })?.health == .noSound else { return }
+        guard routing.allowsRepair(watched: watchedUID, current: defaultOutputDevice().flatMap(uid(of:))) else { return }
         let target = label(for: watchedUID)
         let display = display(forAudioUID: watchedUID)
         let blocker = display.map { cycleBlocker($0) } ?? "its screen cannot be identified"
         let limit = policy.timing.maximumFixesPerWindow
         switch policy.decide(watchedUID, now: Date(), blocker: blocker) {
         case .blocked(.gaveUp):
-            setNote(L("note.gave_up"), log: "Auto-fix stopped for \(target) after \(policy.timing.maximumFailedFixes) failed fixes.")
+            setNote(L("note.gave_up"), log: "Auto-fix stopped for \(diagnosticLabel(for: watchedUID)) after \(policy.timing.maximumFailedFixes) failed fixes.")
         case .blocked(.cannotFix(let why)):
-            setNote(L("note.cant_autofix"), log: "Cannot fix \(target) automatically: \(why).")
+            setNote(L("note.cant_autofix"), log: "Cannot fix \(diagnosticLabel(for: watchedUID)) automatically: \(why).")
         case .blocked(.paused(let justPaused)):
             setNote(L("note.paused", limit), log: "Auto-fix paused after \(limit) tries.")
             if justPaused { notify(L("notify.paused.title"), L("notify.paused.body", limit, target)) }
@@ -1252,7 +1375,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUs
             setNote(L("note.too_soon"), log: "Auto-fix waiting: the last fix was under a minute ago.")
             scheduleRecheck(after: seconds + 1)
         case .wait(.confirming, let seconds):
-            setNote(L("note.confirming"), log: "Waiting to confirm \(target) is silent before fixing.")
+            setNote(L("note.confirming"), log: "Waiting to confirm \(diagnosticLabel(for: watchedUID)) is silent before fixing.")
             scheduleRecheck(after: seconds + 0.5)
         case .fix:
             guard let display else { return }
@@ -1310,7 +1433,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUs
         render()
         policy.fixStarted(now: Date(), automatic: automatic)
         fixIsAutomatic = automatic
-        say("Fix of \(label(for: panelUID)) started (\(reason)).", echo: false)
+        say("Fix of \(diagnosticLabel(for: panelUID)) started (\(reason)).", echo: false)
         let workingOthers = Set(panels.filter { $0.output.uid != panelUID && $0.health == .working }.map { $0.output.uid })
         work.async {
             // An automatic fix whose silent verdict is not fresh probes once more first, so a
@@ -1329,7 +1452,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUs
         fixingUID = nil
         policy.fixCancelled(panelUID)
         note = nil
-        say("\(label(for: panelUID)) recovered before the fix; leaving it alone.", echo: false)
+        say("\(diagnosticLabel(for: panelUID)) recovered before the fix; leaving it alone.", echo: false)
         if quitAfterFix {
             NSApp.reply(toApplicationShouldTerminate: true)
             return

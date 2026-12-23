@@ -140,6 +140,7 @@
 "submenu.fix_now_confirm" = "Baiki Sekarang…";
 "submenu.hint_blackout" = "Skrin menjadi hitam selama kira-kira 3 saat";
 "submenu.hint_others" = "Boleh menghentikan bunyi pada paparan lain";
+"submenu.rename" = "Namakan Semula…";
 "submenu.speakers_here" = "Guna Paparan Ini untuk Pembesar Suara";
 "update.available.body_homebrew" = "Anda menggunakan versi %1$@. Untuk mengemas kini, jalankan arahan ini dalam Terminal. Arahan ini memasang versi baharu dan membuka semula %2$@.\n\n%3$@";
 "update.available.body_source" = "Anda menggunakan versi %1$@. Untuk mengemas kini, muat turun kod sumber versi baharu daripada Nota Keluaran dan jalankan %3$@ dalam foldernya. Ini juga membuka semula %2$@.";

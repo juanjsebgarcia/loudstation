@@ -147,6 +147,7 @@ let englishStrings: [String: String] = [
     "submenu.fix_now_confirm": "Fix Now…",
     "submenu.hint_blackout": "The screen goes black for about 3 seconds",
     "submenu.hint_others": "Can stop the sound on other displays",
+    "submenu.rename": "Rename…",
     "submenu.speakers_here": "Set This Display as Speaker Output",
     "update.available.body_homebrew": "You have version %1$@. To update, run this command in Terminal. It installs the new version and reopens %2$@.\n\n%3$@",
     "update.available.body_source": "You have version %1$@. To update, download the new version’s source from its release notes and run %3$@ in its folder. That also reopens %2$@.",

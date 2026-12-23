@@ -153,6 +153,7 @@
     "submenu.fix_now_confirm": "지금 복구…",
     "submenu.hint_blackout": "화면이 약 3초 동안 검게 바뀝니다",
     "submenu.hint_others": "다른 디스플레이의 소리가 멈출 수 있습니다",
+    "submenu.rename": "이름 변경…",
     "submenu.speakers_here": "이 디스플레이를 모니터 스피커용으로 설정",
     "update.available.body_homebrew": "현재 버전은 %1$@입니다. 업데이트하려면 터미널에서 다음 명령을 실행하십시오. 새 버전이 설치되고 %2$@이(가) 다시 열립니다.\n\n%3$@",
     "update.available.body_source": "현재 버전은 %1$@입니다. 업데이트하려면 릴리스 노트에서 새 버전의 소스를 다운로드하고 해당 폴더에서 %3$@을(를) 실행하십시오. 그러면 %2$@도 다시 열립니다.",

@@ -140,6 +140,7 @@
 "submenu.fix_now_confirm" = "Arreglar ahora…";
 "submenu.hint_blackout" = "La pantalla se pone negra unos 3 segundos";
 "submenu.hint_others" = "Puede cortar el sonido en otras pantallas";
+"submenu.rename" = "Cambiar nombre…";
 "submenu.speakers_here" = "Usar esta pantalla para las bocinas";
 "update.available.body_homebrew" = "Tienes la versión %1$@. Para actualizar, ejecuta este comando en Terminal. Instala la nueva versión y vuelve a abrir %2$@.\n\n%3$@";
 "update.available.body_source" = "Tienes la versión %1$@. Para actualizar, descarga el código fuente de la nueva versión desde las notas de la versión y ejecuta %3$@ en su carpeta. Eso también vuelve a abrir %2$@.";

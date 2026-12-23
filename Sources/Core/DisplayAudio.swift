@@ -442,7 +442,7 @@ func onlineDisplays() -> [CGDirectDisplayID] {
     return Array(ids.prefix(Int(count)))
 }
 
-struct PanelIdentity {
+struct PanelIdentity: Equatable {
     let vendor: UInt32
     let model: UInt32
     let serial: UInt32?
@@ -454,12 +454,12 @@ enum PanelLookup {
     case notFound
 }
 
-// Every external panel the DCP drives: its AppleCLCD2 framebuffer carries IOMFBUUID, which
-// equals the CoreAudio UID of that panel's DCP audio device, alongside the EDID
-// ProductAttributes, whose serial matches CGDisplaySerialNumber.
-func externalPanels() -> [(uid: String, identity: PanelIdentity)] {
+// Read DCP framebuffer identities from the registry class available on this macOS version.
+// Both classes expose IOMFBUUID, which equals the CoreAudio UID of the panel's DCP audio
+// device, and EDID ProductAttributes, whose serial matches CGDisplaySerialNumber.
+private func panels(in serviceClass: String) -> [(uid: String, identity: PanelIdentity)] {
     var iterator: io_iterator_t = 0
-    guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("AppleCLCD2"), &iterator) == KERN_SUCCESS else { return [] }
+    guard IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching(serviceClass), &iterator) == KERN_SUCCESS else { return [] }
     defer { IOObjectRelease(iterator) }
     var panels: [(uid: String, identity: PanelIdentity)] = []
     while true {
@@ -479,10 +479,34 @@ func externalPanels() -> [(uid: String, identity: PanelIdentity)] {
     return panels
 }
 
+typealias PanelRecord = (uid: String, identity: PanelIdentity)
+
+// A missing serial is not a conflict. Preserve the original AppleCLCD2 record
+// only if the online display list resolves the incomplete pair unambiguously.
+func mergedPanels(primary: [PanelRecord], shims: [PanelRecord],
+                  uniqueOnlineModel: (PanelIdentity) -> Bool) -> [PanelRecord] {
+    primary + shims.filter { shim in
+        let matches = primary.filter { $0.uid == shim.uid }
+        guard matches.count == 1, shims.filter({ $0.uid == shim.uid }).count == 1,
+              let original = matches.first?.identity,
+              original.vendor == shim.identity.vendor, original.model == shim.identity.model else { return true }
+        if let a = original.serial, let b = shim.identity.serial, a != 0, b != 0 {
+            return a != b
+        }
+        return !uniqueOnlineModel(original)
+    }
+}
+
+func externalPanels(online: [CGDirectDisplayID]) -> [PanelRecord] {
+    mergedPanels(primary: panels(in: "AppleCLCD2"), shims: panels(in: "IOMobileFramebufferShim")) { identity in
+        online.filter { CGDisplayVendorNumber($0) == identity.vendor && CGDisplayModelNumber($0) == identity.model }.count == 1
+    }
+}
+
 // Two identical monitors from the same production week can share an IOMFBUUID, so more than
 // one match is reported as ambiguous, never guessed.
-func panelLookup(forAudioUID audioUID: String) -> PanelLookup {
-    let matches = externalPanels().filter { $0.uid == audioUID }
+func panelLookup(forAudioUID audioUID: String, in panels: [(uid: String, identity: PanelIdentity)]) -> PanelLookup {
+    let matches = panels.filter { $0.uid == audioUID }
     if matches.count > 1 { return .ambiguous }
     return matches.first.map { .found($0.identity) } ?? .notFound
 }
@@ -500,7 +524,7 @@ func physicalActiveDisplays() -> [CGDirectDisplayID] {
     CGGetActiveDisplayList(0, nil, &count)
     var ids = [CGDirectDisplayID](repeating: 0, count: Int(count))
     CGGetActiveDisplayList(count, &ids, &count)
-    let panels = externalPanels().map(\.identity)
+    let panels = externalPanels(online: onlineDisplays()).map(\.identity)
     return ids.prefix(Int(count)).filter { display in
         CGDisplayIsBuiltin(display) != 0 || panels.contains { matches(display, $0) }
     }
@@ -528,7 +552,8 @@ private let ambiguousLogged = OSAllocatedUnfairLock(initialState: Set<String>())
 
 func display(forAudioUID audioUID: String) -> CGDirectDisplayID? {
     let identity: PanelIdentity
-    switch panelLookup(forAudioUID: audioUID) {
+    let online = onlineDisplays()
+    switch panelLookup(forAudioUID: audioUID, in: externalPanels(online: online)) {
     case .found(let found):
         identity = found
     case .ambiguous:
@@ -540,7 +565,7 @@ func display(forAudioUID audioUID: String) -> CGDirectDisplayID? {
         guard let parsed = identityFromUID(audioUID) else { return nil }
         identity = parsed
     }
-    var matches = onlineDisplays().filter { CGDisplayVendorNumber($0) == identity.vendor && CGDisplayModelNumber($0) == identity.model }
+    var matches = online.filter { CGDisplayVendorNumber($0) == identity.vendor && CGDisplayModelNumber($0) == identity.model }
     if matches.count > 1, let serial = identity.serial {
         matches = matches.filter { CGDisplaySerialNumber($0) == serial }
     }
@@ -952,4 +977,36 @@ func repair(_ dev: AudioObjectID, probeSeconds: Double, hold: Double, settle req
         say("Cycled '\(devName)' but could not check it afterwards.", echo: false)
         return RepairOutcome(status: .stillStuck, message: L("outcome.unverified", devName), collateral: collateral)
     }
+}
+
+/// Only a confirmed stall at a common display rate warrants a format change.
+func recoveryRate(current: Double, health: Bool?) -> Double? {
+    guard health == false else { return nil }
+    switch current {
+    case 44_100: return 48_000
+    case 48_000: return 44_100
+    default: return nil
+    }
+}
+
+// A successful write only requests the change. The next probe verifies the clock.
+func requestDisplayClockRestart(_ selected: String, health: Bool?) -> Bool {
+    guard health == false, let dev = device(withUID: selected), isDisplayAudio(dev),
+          !hoggedByAnotherProcess(dev) else { return false }
+    var property = address(kAudioDevicePropertyNominalSampleRate)
+    var size = UInt32(MemoryLayout<Float64>.size)
+    var current = 0.0
+    guard AudioObjectGetPropertyData(dev, &property, 0, nil, &size, &current) == noErr,
+          var next = recoveryRate(current: current, health: health),
+          defaultOutputDevice() == dev, uid(of: dev) == selected else { return false }
+    let status = AudioObjectSetPropertyData(dev, &property, 0, nil, size, &next)
+    say("Manual display recovery: \(Int(current)) -> \(Int(next)) Hz (OSStatus \(status)).", echo: false)
+    return status == noErr
+}
+
+/// Returns a local menu label, or nil to use the standard display naming rules.
+func displayLabel(_ model: String, uid: String, aliases: [String: String]) -> String? {
+    guard let alias = aliases[uid]?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !alias.isEmpty else { return nil }
+    return "\(model) — \(alias)"
 }

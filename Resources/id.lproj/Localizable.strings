@@ -140,6 +140,7 @@
 "submenu.fix_now_confirm" = "Perbaiki Sekarang…";
 "submenu.hint_blackout" = "Layar menjadi hitam selama sekitar 3 detik";
 "submenu.hint_others" = "Dapat menghentikan suara di layar lain";
+"submenu.rename" = "Ubah Nama…";
 "submenu.speakers_here" = "Gunakan Layar Ini untuk Speaker";
 "update.available.body_homebrew" = "Anda menggunakan versi %1$@. Untuk memperbarui, jalankan perintah ini di Terminal. Perintah ini menginstal versi baru dan membuka kembali %2$@.\n\n%3$@";
 "update.available.body_source" = "Anda menggunakan versi %1$@. Untuk memperbarui, unduh kode sumber versi baru dari catatan rilisnya, lalu jalankan %3$@ di foldernya. Ini juga membuka kembali %2$@.";

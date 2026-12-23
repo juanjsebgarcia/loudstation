@@ -140,6 +140,7 @@
 "submenu.fix_now_confirm" = "Herstel nu…";
 "submenu.hint_blackout" = "Het scherm wordt ongeveer 3 seconden zwart";
 "submenu.hint_others" = "Kan het geluid op andere beeldschermen stoppen";
+"submenu.rename" = "Wijzig naam…";
 "submenu.speakers_here" = "Gebruik dit beeldscherm voor luidsprekers";
 "update.available.body_homebrew" = "Je hebt versie %1$@. Voer deze opdracht uit in Terminal om bij te werken. Hiermee wordt de nieuwe versie geïnstalleerd en %2$@ opnieuw geopend.\n\n%3$@";
 "update.available.body_source" = "Je hebt versie %1$@. Om bij te werken download je de broncode van de nieuwe versie via de release-opmerkingen en voer je %3$@ uit in die map. Daarmee wordt %2$@ ook opnieuw geopend.";

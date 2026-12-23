@@ -153,6 +153,7 @@
     "submenu.fix_now_confirm": "Şimdi düzelt…",
     "submenu.hint_blackout": "Ekran yaklaşık 3 saniye kararır",
     "submenu.hint_others": "Diğer ekranlarda sesi kesebilir",
+    "submenu.rename": "Yeniden Adlandır…",
     "submenu.speakers_here": "Hoparlörler için bu ekranı kullan",
     "update.available.body_homebrew": "%1$@ sürümünü kullanıyorsunuz. Güncellemek için bu komutu Terminal’de çalıştırın. Komut yeni sürümü yükler ve %2$@ uygulamasını yeniden açar.\n\n%3$@",
     "update.available.body_source": "%1$@ sürümünü kullanıyorsunuz. Güncellemek için yeni sürümün kaynak kodunu sürüm notlarından indirin ve klasöründe %3$@ komutunu çalıştırın. Bu, %2$@ uygulamasını da yeniden açar.",

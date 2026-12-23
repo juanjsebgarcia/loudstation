@@ -198,3 +198,95 @@ struct AutoFixPolicy {
         fixInProgressIsAutomatic = false
     }
 }
+
+// Only trust this check, never a cached verdict or a superseded selection.
+func fallbackOutput(selected: String, current: String?, candidates: [String], results: [String: Bool?]) -> String? {
+    guard current == selected, results[selected] == false else { return nil }
+    return candidates.first { $0 != selected && results[$0] == true }
+}
+
+struct RoutingPolicy {
+    enum Decision: Equatable {
+        case none
+        case wait(until: Date)
+        case confirmed
+    }
+
+    let enabled: Bool
+    private var firstSilent: (uid: String, date: Date)?
+    private var fallback: (from: String, to: String)?
+
+    init(enabled: Bool = false, savedFallback: [String]? = nil) {
+        self.enabled = enabled
+        if enabled, let pair = savedFallback, pair.count == 2, pair[0] != pair[1] {
+            fallback = (pair[0], pair[1])
+        }
+    }
+
+    var savedFallback: [String]? { fallback.map { [$0.from, $0.to] } }
+    var awaitingConfirmation: Bool { firstSilent != nil }
+
+    func shouldProbePin(_ pin: String, current: String) -> Bool {
+        pin != current && allowsRepair(watched: pin, current: current)
+    }
+
+    // Only completed probes of the same selected output count. A slow receiver
+    // can legitimately be silent while the display link is negotiating.
+    mutating func observe(selected: String, health: Bool?, finished: Date,
+                          quietUntil: Date, gap: TimeInterval) -> Decision {
+        guard enabled, health == false else {
+            firstSilent = nil
+            return .none
+        }
+        guard finished >= quietUntil else {
+            firstSilent = nil
+            return .wait(until: quietUntil)
+        }
+        if firstSilent?.uid != selected || (firstSilent?.date ?? .distantPast) < quietUntil {
+            firstSilent = (selected, finished)
+        }
+        guard let firstSilent else { return .none }
+        let deadline = firstSilent.date.addingTimeInterval(gap)
+        return finished >= deadline ? .confirmed : .wait(until: deadline)
+    }
+
+    mutating func didSwitch(from: String, to: String) {
+        firstSilent = nil
+        // A second fallback must not unprotect the original speakers.
+        let original = fallback?.to == from ? fallback?.from ?? from : from
+        fallback = original == to ? nil : (original, to)
+    }
+
+    mutating func outputChanged(to current: String?) {
+        firstSilent = nil
+        if let current, current != fallback?.to { fallback = nil }
+    }
+
+    // Only suppress the old pin while our replacement is active. An unrelated
+    // user selection (for example headphones) preserves normal pinned repairs.
+    func allowsRepair(watched: String, current: String?) -> Bool {
+        guard enabled, let fallback, watched == fallback.from else { return true }
+        return current != nil && current != fallback.to
+    }
+}
+
+struct ManualRoute {
+    enum Action: Equatable {
+        case none, superseded, recover(String)
+    }
+
+    private(set) var id: UUID?
+    private var uid: String?
+
+    mutating func select(_ uid: String) {
+        self.uid = uid
+        id = UUID()
+    }
+
+    mutating func consume(_ checkID: UUID?) -> Action {
+        guard let uid else { return .none }
+        guard checkID == id else { return .superseded }
+        self = ManualRoute()
+        return .recover(uid)
+    }
+}

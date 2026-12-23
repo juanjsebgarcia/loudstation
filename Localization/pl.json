@@ -153,6 +153,7 @@
     "submenu.fix_now_confirm": "Napraw teraz…",
     "submenu.hint_blackout": "Ekran zgaśnie na około 3 sekundy",
     "submenu.hint_others": "Może wyłączyć dźwięk na innych wyświetlaczach",
+    "submenu.rename": "Zmień nazwę…",
     "submenu.speakers_here": "Użyj tego wyświetlacza do głośników",
     "update.available.body_homebrew": "Masz wersję %1$@. Aby uaktualnić, uruchom to polecenie w Terminalu. Zainstaluje ono nową wersję i ponownie otworzy %2$@.\n\n%3$@",
     "update.available.body_source": "Masz wersję %1$@. Aby uaktualnić, pobierz kod źródłowy nowej wersji z informacji o wydaniu i uruchom %3$@ w jego folderze. To także ponownie otworzy %2$@.",

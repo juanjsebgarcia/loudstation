@@ -153,6 +153,7 @@
     "submenu.fix_now_confirm": "立即修復⋯",
     "submenu.hint_blackout": "螢幕會變黑約 3 秒",
     "submenu.hint_others": "可能使其他顯示器沒有聲音",
+    "submenu.rename": "重新命名…",
     "submenu.speakers_here": "將此顯示器用於揚聲器",
     "update.available.body_homebrew": "你正在使用版本 %1$@。若要更新，請在「終端機」中執行此指令。它會安裝新版本並重新打開 %2$@。\n\n%3$@",
     "update.available.body_source": "你正在使用版本 %1$@。若要更新，請從新版本的版本附註下載其原始碼，並在其檔案夾中執行 %3$@。這也會重新打開 %2$@。",

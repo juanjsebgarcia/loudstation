@@ -140,6 +140,7 @@
 "submenu.fix_now_confirm" = "Reparar ara…";
 "submenu.hint_blackout" = "La pantalla es posa negra uns 3 segons";
 "submenu.hint_others" = "Pot aturar el so d’altres pantalles";
+"submenu.rename" = "Canvia el nom…";
 "submenu.speakers_here" = "Usar aquesta pantalla per als altaveus";
 "update.available.body_homebrew" = "Tens la versió %1$@. Per actualitzar, executa aquesta ordre al Terminal. Instal·la la nova versió i torna a obrir %2$@.\n\n%3$@";
 "update.available.body_source" = "Tens la versió %1$@. Per actualitzar, baixa el codi font de la nova versió des de les notes de la versió i executa %3$@ a la seva carpeta. Això també torna a obrir %2$@.";

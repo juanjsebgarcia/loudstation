@@ -153,6 +153,7 @@
     "submenu.fix_now_confirm": "今すぐ修復…",
     "submenu.hint_blackout": "画面が約3秒間暗くなります",
     "submenu.hint_others": "ほかのディスプレイの音が止まる場合があります",
+    "submenu.rename": "名前を変更…",
     "submenu.speakers_here": "このディスプレイをスピーカー用に設定",
     "update.available.body_homebrew": "現在のバージョンは%1$@です。アップデートするには、“ターミナル”でこのコマンドを実行してください。新しいバージョンがインストールされ、%2$@がもう一度開きます。\n\n%3$@",
     "update.available.body_source": "現在のバージョンは%1$@です。アップデートするには、リリースノートから新しいバージョンのソースをダウンロードし、そのフォルダで%3$@を実行してください。%2$@ももう一度開きます。",

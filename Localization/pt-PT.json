@@ -153,6 +153,7 @@
     "submenu.fix_now_confirm": "Corrigir agora…",
     "submenu.hint_blackout": "O ecrã fica preto durante cerca de 3 segundos",
     "submenu.hint_others": "Pode cortar o som noutros ecrãs",
+    "submenu.rename": "Alterar nome…",
     "submenu.speakers_here": "Usar este ecrã para as colunas",
     "update.available.body_homebrew": "Tem a versão %1$@. Para atualizar, execute este comando no Terminal. Instala a nova versão e volta a abrir %2$@.\n\n%3$@",
     "update.available.body_source": "Tem a versão %1$@. Para atualizar, descarregue o código-fonte da nova versão a partir das notas de lançamento e execute %3$@ na respetiva pasta. Isso também volta a abrir %2$@.",

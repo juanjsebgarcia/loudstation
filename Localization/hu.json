@@ -153,6 +153,7 @@
     "submenu.fix_now_confirm": "Javítás most…",
     "submenu.hint_blackout": "A képernyő kb. 3 másodpercre elsötétül",
     "submenu.hint_others": "Más kijelzőkön elnémulhat a hang",
+    "submenu.rename": "Átnevezés…",
     "submenu.speakers_here": "Hangszórók beállítása erre a kijelzőre",
     "update.available.body_homebrew": "A jelenlegi verzió: %1$@. A frissítéshez futtassa ezt a parancsot a Terminálban. A parancs telepíti az új verziót, és újra megnyitja ezt: %2$@.\n\n%3$@",
     "update.available.body_source": "A jelenlegi verzió: %1$@. A frissítéshez töltse le az új verzió forráskódját a kiadási megjegyzésekből, és a mappájában futtassa ezt a parancsot: %3$@. Ezzel újra megnyílik ez is: %2$@.",

@@ -140,6 +140,7 @@
 "submenu.fix_now_confirm" = "Åtgärda nu…";
 "submenu.hint_blackout" = "Skärmen blir svart i cirka 3 sekunder";
 "submenu.hint_others" = "Kan stoppa ljudet på andra skärmar";
+"submenu.rename" = "Byt namn…";
 "submenu.speakers_here" = "Använd den här skärmen för högtalarna";
 "update.available.body_homebrew" = "Du har version %1$@. Uppdatera genom att köra det här kommandot i Terminal. Det installerar den nya versionen och öppnar %2$@ igen.\n\n%3$@";
 "update.available.body_source" = "Du har version %1$@. Uppdatera genom att hämta den nya versionens källkod från versionsinformationen och köra %3$@ i dess mapp. Det öppnar också %2$@ igen.";

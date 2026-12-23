@@ -54,3 +54,16 @@ Machine: MacBook Pro M1 Max, macOS 27.2 (26B123), lid closed, three Dell monitor
 - Timing of an ordinary replug with the earlier settings (2026-11-04): last display event 08:04:46, first silent verdict 08:05:15, confirmation 08:05:36, final probe and cycle 08:05:46, about a minute in all. It was three back-to-back stuck probes of about 10 s each, a 12 s settle and a 10 s wait between the first two probes.
 - 13:11, a probe bug that made every check of a working display take about 16 s: the probe waited twice on the same semaphore for `AudioDeviceStart` to return, and the first wait used up the signal, so the second always ran its full 15 s timeout. A 1 s `loudstation status --uid` of the healthy speakers took 16.1 s before the fix and 1.4 s after. A stuck device was unaffected, since its start returns only after the first wait has given up. Seen in the log as a 2 s post-fix probe taking 17 s (2026-11-04 08:05:53 to 08:06:10, and again on 2026-11-05).
 - Timing of a clean replug with the fixes above (13:10:41): the first check started 2 s after the plug-in (the sound output moved to the display), the speakers' probe failed after 10.1 s, but the verdict waited 6 s more for a working monitor's probe (the bug). Confirmation took 10 s more, and the screen went off 29 s after the plug-in. The icon stayed blue for 34 s: 3 s off, 4 s settle, 17 s for the speakers' check (the bug), then 10 s re-checking two displays that were already silent before the fix.
+
+### 2026-12-23 — Two USB-C displays on macOS 27.2.1
+
+On a MacBook Pro with two identical displays connected directly over USB-C,
+both outputs had the same name but distinct audio UIDs. AppleCLCD2 was absent;
+IOMobileFramebufferShim exposed the UIDs and panel identities needed to match them.
+
+Probing one output at a time and matching sample rates did not restore both clocks.
+Changing the silent output’s rate between 44.1 and 48 kHz restored its transfers,
+but the other output stalled. With mirrored playback at 48 kHz, only one transfer
+counter advanced, regardless of the clock source. These observations establish a
+workaround for selecting one output, not a driver-level cause or a way to play
+through both displays at once.

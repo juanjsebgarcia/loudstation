@@ -140,6 +140,7 @@
 "submenu.fix_now_confirm" = "Ordn nu…";
 "submenu.hint_blackout" = "Skærmen bliver sort i ca. 3 sekunder";
 "submenu.hint_others" = "Kan stoppe lyden på andre skærme";
+"submenu.rename" = "Omdøb…";
 "submenu.speakers_here" = "Brug denne skærm til højttalerne";
 "update.available.body_homebrew" = "Du har version %1$@. Kør denne kommando i Terminal for at opdatere. Den installerer den nye version og åbner %2$@ igen.\n\n%3$@";
 "update.available.body_source" = "Du har version %1$@. Hent kildekoden til den nye version fra dens udgivelsesnoter, og kør %3$@ i dens mappe for at opdatere. Det åbner også %2$@ igen.";

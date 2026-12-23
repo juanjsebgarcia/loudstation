@@ -153,6 +153,7 @@
     "submenu.fix_now_confirm": "Korjaa nyt…",
     "submenu.hint_blackout": "Näyttö pimenee noin 3 sekunniksi",
     "submenu.hint_others": "Voi katkaista äänen muista näytöistä",
+    "submenu.rename": "Nimeä uudelleen…",
     "submenu.speakers_here": "Käytä tätä näyttöä kaiuttimille",
     "update.available.body_homebrew": "Käytössäsi on versio %1$@. Päivitä suorittamalla tämä komento Päätteessä. Komento asentaa uuden version ja avaa appin %2$@ uudelleen.\n\n%3$@",
     "update.available.body_source": "Käytössäsi on versio %1$@. Päivitä lataamalla uuden version lähdekoodi sen julkaisutiedoista ja suorittamalla %3$@ lähdekoodin kansiossa. Tämä avaa myös appin %2$@ uudelleen.",

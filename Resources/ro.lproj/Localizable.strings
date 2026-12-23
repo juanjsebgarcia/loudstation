@@ -140,6 +140,7 @@
 "submenu.fix_now_confirm" = "Remediați acum…";
 "submenu.hint_blackout" = "Ecranul devine negru pentru circa 3 secunde";
 "submenu.hint_others" = "Poate opri sunetul pe alte monitoare";
+"submenu.rename" = "Redenumiți…";
 "submenu.speakers_here" = "Folosiți acest monitor pentru difuzoare";
 "update.available.body_homebrew" = "Aveți versiunea %1$@. Pentru actualizare, rulați această comandă în Terminal. Comanda instalează noua versiune și redeschide %2$@.\n\n%3$@";
 "update.available.body_source" = "Aveți versiunea %1$@. Pentru actualizare, descărcați codul sursă al noii versiuni din notele de lansare și rulați %3$@ în dosarul acestuia. Astfel se redeschide și %2$@.";

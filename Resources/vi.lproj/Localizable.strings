@@ -140,6 +140,7 @@
 "submenu.fix_now_confirm" = "Sửa ngay…";
 "submenu.hint_blackout" = "Màn hình sẽ tối đen trong khoảng 3 giây";
 "submenu.hint_others" = "Có thể làm mất âm thanh trên các màn hình khác";
+"submenu.rename" = "Đổi tên…";
 "submenu.speakers_here" = "Dùng màn hình này cho loa";
 "update.available.body_homebrew" = "Bạn đang dùng phiên bản %1$@. Để cập nhật, hãy chạy lệnh này trong Terminal. Lệnh này sẽ cài đặt phiên bản mới và mở lại %2$@.\n\n%3$@";
 "update.available.body_source" = "Bạn đang dùng phiên bản %1$@. Để cập nhật, hãy tải mã nguồn của phiên bản mới từ ghi chú phát hành rồi chạy %3$@ trong thư mục đó. Thao tác này cũng mở lại %2$@.";
